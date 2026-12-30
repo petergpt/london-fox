@@ -1,0 +1,82 @@
+#pragma once
+#include "geometry.hpp"
+#include <png.h>
+void pngwrite(string path,const vector<uint8_t> &rgb,int w,int h,int channels=3){
+ png_image image{};image.version=PNG_IMAGE_VERSION;
+ image.width=w;image.height=h;image.format=channels==3?PNG_FORMAT_RGB:PNG_FORMAT_RGBA;
+ if(!png_image_write_to_file(&image,path.c_str(),0,rgb.data(),0,NULL))throw runtime_error(image.message);
+}
+struct Camera{
+ int W,H;float scale;V target;Mat view;
+ V pos(V v) const{
+  V p=view*(v-target);
+  return V(W*.5f+p.x*scale,H*.5f-p.y*scale,p.z*scale);
+ }
+};
+struct Hit{V c,n;float depth=-1e6f,ao=.99;int part=0;};
+struct Projected{V v,n;};
+struct Film{
+ Camera cam; vector<Hit> pixels;
+ Film(Camera cam):cam(cam),pixels(cam.W*cam.H){}
+ void mesh(const Pose &pose){
+  vector<Projected> screen;
+  screen.reserve(pts.size());
+  for(auto &p:pts){
+   Xf m=p.skin(pose);
+   screen.push_back({cam.pos(m*p.p),norm(cam.view*(m.r*p.n))});
+  }
+  for(auto [a,b,c]:tris){
+   auto [p,n]=screen[a];auto [q,h]=screen[b];auto [r,k]=screen[c];V u=q-p,v=r-p;
+   float d=u.x*v.y-u.y*v.x;
+   if(abs(d)<.000001f)continue;
+   int l=max(0,int(ceilf(min({p.x,q.x,r.x})))), m=min(cam.W-1,int(floorf(max({p.x,q.x,r.x}))));
+   int t=max(0,int(ceilf(min({p.y,q.y,r.y})))), y1=min(cam.H-1,int(floorf(max({p.y,q.y,r.y}))));
+   float dx=v.y/d,dy=-v.x/d,bx=-u.y/d,by=u.x/d;
+   for(int y=t;y<=y1;y++){
+    float e=dx*(l-p.x)+dy*(y-p.y),f=bx*(l-p.x)+by*(y-p.y);
+    for(int x=l;x<=m;x++,e+=dx,f+=bx){
+     if(e<-.0001f||f<-.0001f||e+f>1.0001f)continue;
+     float z=p.z+e*u.z+f*v.z;
+     auto& hit=pixels[y*cam.W+x];if(z<hit.depth)continue;
+     float g=1-e-f;
+     hit.depth=z;hit.c=pts[a].c*g+pts[b].c*e+pts[c].c*f;
+     hit.ao=pts[a].ao*g+pts[b].ao*e+pts[c].ao*f;
+     hit.n=norm(n*g+h*e+k*f);if(hit.n.z<0)hit.n=-hit.n;
+     hit.part=pts[a].part;
+    }
+   }
+  }
+ }
+ V light(V c,V n,float ao,int part) const{
+  V l=norm(V(-.71f,.82f,.61f)),h=norm(l+V(0,0,1));
+  float a=dot(n,l),b=clamp1(dot(n,h));
+  float edge=sq(1-n.z);
+  float diff=.708f+.29f*a+.057f*n.y+.115f*edge;
+  V col=c*(V(diff)+V(.028f,.007f,-.013f)*a)*ao;
+  if(part==Cornea||part==Leather||part==Rim||part==Tongue){
+    bool eye=part==Cornea;V R=refl({0,0,1},n);
+    float e=eye?.88f:part==Leather?.54f:.27f;
+    float shine=powf(b,eye?80:36);
+    float env=(smooth(.12f,.65f,R.y)*smooth(.94f,.65f,R.y))*(.62f+.38f*smooth(.64f,-.61f,R.x));
+    col+=V(.89f,.96f,1)*(31*shine+35*env+16*edge)*e;
+    col+=V(.94f,.985f,1)*e*(206*powf(b,eye?735:293)+78*powf(clamp1(dot(n,norm(V(.23f,.18f,1)))),750));
+  }
+  return col;
+ }
+ void write(string path,int aa=2){
+  int w=cam.W/aa,h=cam.H/aa;
+  vector<uint8_t> rgb(w*h*3);
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   V col{};
+   for(int i=0;i<aa;i++)for(int j=0;j<aa;j++){
+    auto &hit=pixels[(y*aa+j)*cam.W+x*aa+i];
+    if(hit.depth<-1.e5f){
+     col+=mix(V(27,34,37),V(60,73,72),clamp1(1-sq(x/float(w)-.42f)*1.8f-sq(y/float(h)-.51f)*1.9f));
+    }else col+=light(hit.c,hit.n,hit.ao,hit.part);
+   }
+   col=capped(col/(aa*aa));
+   for(int i=0;i<3;i++)rgb[3*(y*w+x)+i]=uint8_t(col[i]+.5f);
+  }
+  pngwrite(path,rgb,w,h);
+ }
+};

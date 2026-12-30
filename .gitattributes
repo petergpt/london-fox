@@ -1,0 +1,14 @@
+* text=auto eol=lf
+*.xz binary
+*.zlib binary
+*.gz binary
+*.f32 binary
+*.u32 binary
+*.bin binary
+*.png binary
+*.webp binary
+*.jpg binary
+
+# Keep the archived C++ snapshots byte-for-byte as recorded.
+versions/**/*.cpp -text diff=cpp
+versions/**/*.hpp -text diff=cpp

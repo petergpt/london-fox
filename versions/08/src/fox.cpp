@@ -1,0 +1,63 @@
+#include "mouth.hpp"
+#include "render.hpp"
+#include "pigment.hpp"
+#include "body.hpp"
+#include "archive.hpp"
+Pose stand(float yaw=0,float pitch=20){
+ Pose pose;
+ Pose face=testHead(yaw,pitch,-1.f);
+ Xf offset{Mat{},EYES},back{Mat{},-EYES};
+ for(int i=Skull;i<=EarTipR;i++)pose[i]=offset*face[i]*back;
+ pose[UpperArcade]=offset*face[UpperArcade]*back;
+ pose[LowerArcade]=offset*face[LowerArcade]*back;
+ pose[Nape]=about(EYES+V(0,-1,-7),ry(yaw*.36f)*rx((pitch-12)*.5f));
+ V p=BRUSH;
+ for(int i=0;i<12;i++){
+  V b=BRUSH+V(0,0,-tailLength*i/12.f);
+  Mat r=ry(-8-i*.95f)*rx(-33-28*sinf(PI*(i+.5f)/12));
+  pose[Brush0+i]={r,p-r*b};
+  p+=r*V(0,0,-tailLength/12);
+ }
+ return pose;
+}
+int main(int argc,char **argv){
+ string op=argc>1?argv[1]:"study";
+ if(op=="portrait"){buildHead();pigment();}
+ else buildFox();
+ int aa=2;
+ grow(argc>2?atof(argv[2]):.59f);
+ cout<<pts.size()<<" pts, "<<tris.size()<<" triangles\n"<<flush;
+ if(op=="export"){dumpModel(argc>3?argv[3]:"work/model.raw");return 0;}
+ auto show=[&](string path,int w,int h,float extent,V center,Mat rot,const Pose& pose){
+  Film film(Camera{aa*w,aa*h,aa*h/extent,center,rot});
+  film.draw(pose);film.write(path,aa);cout<<path<<endl;
+ };
+ if(op=="portrait"){
+  auto face=[&](string name,float yaw,float pitch,float roll,float jaw=0,float blink=0){
+   show("work/"+name+".png",660,660,25.f,{0,1.47f-jaw*.043f,0},{},testHead(yaw,pitch,roll,jaw,blink));
+  };
+  face("front",2,29,2.95);face("side",-81,27,0);face("three",-21,23,2);face("yawn",-11.5,-9.5,8.5,79.5,1);
+ }else if(op=="study"){
+  show("work/stand-side.png",1240,692,61,{0,23,-6},ry(-90),stand());
+  show("work/stand-front.png",545,765,56,{0,23.4f,12},Mat{},stand());
+  show("work/stand-turn.png",1024,754,63,{0,23,1},rx(6)*ry(43),stand(-34,22));
+  show("work/stand-rear.png",980,618,62,{0,23,-9},rx(9)*ry(-138),stand(-10,22));
+  dumpModel("work/model.raw");
+  ofstream f("work/stand.pose",ios::binary);
+  for(auto p:{stand(),stand(-34,22),stand(24,15)})savePose(f,p);
+ }else if(op=="batch"||op=="match"){
+  if(argc<5)return 1;
+  ifstream data(argv[3],ios::binary);ifstream requests(argv[4]);
+  int index,w,h;float span;V p;string path;Mat rot;
+  while(requests>>index>>w>>h>>aa>>span>>p.x>>p.y>>p.z>>rot.x.x>>rot.x.y>>rot.x.z>>rot.y.x>>rot.y.y>>rot.y.z>>rot.z.x>>rot.z.y>>rot.z.z>>path){
+   data.seekg(streamoff(index)*sizeof(float)*12*NJ);
+   auto pose=readPose(data);
+   if(op=="match"){
+    float d,x,y;requests>>d>>x>>y;
+    Film film(Camera{aa*w,aa*h,aa*h/span,p,rot,d,aa*x,aa*y});
+    film.draw(pose);
+    film.write(path,aa,true); cout<<path<<endl;
+   }else show(path,w,h,span,p,rot,pose);
+  }
+ }else return 2;
+}

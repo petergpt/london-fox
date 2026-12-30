@@ -1,0 +1,113 @@
+#pragma once
+#include "skull.hpp"
+float occlusal(float z){return k(z,{{-5,-5.33f},{-2,-4.45f},{-.2f,-4.43f},{2.2f,-4.19f},{4.65f,-4.59f},{5.90f,-4.43f},{7.2f,-4.11f},{7.53f,-4.01f}});}
+float jawWidth(float z){return k(z,{{-7,.032f},{-5,2.91f},{-2,3.36f},{-.2f,2.89f},{1.63f,2.36f},{4.1f,1.82f},{5.6f,1.55f},{6.86f,1.14f},{7.24f,.75f},{7.42f,.025f}});}
+void jaw(){
+ label="Mandible";
+ patch(64,90,[&](float u,float v){
+  float a=tau*(u-.5f),z=mix(-7.f,7.42f,v),w=jawWidth(z);
+  float base=k(z,{{-7,-5.8f},{-5,-7.02f},{-2,-6.68f},{0,-6.23f},{3.4f,-5.79f},{5.1f,-5.53f},{6.49f,-5.04f},{7.19f,-4.68f},{7.42f,-4.23f}});
+  float top=occlusal(z)+.19f+smooth(3,-3,z)*1.11f;
+  float h=spow(cosf(a),.61f),x=spow(sinf(a),.71f)*w;
+  V p(x,mix(base,top,.5f+.5f*h),z);
+  float mouth=smooth(-.48f,-.07f,h+.43f*smooth(3,-2,z));
+  V c=mix(V(194,187,170),V(221,214,201),smooth(-1,5,z));
+  c=mix(c,V(54,36,27),mouth);
+  c=mix(c,V(136,61,53),smooth(.32f,.73f,h));
+  float weight=smooth(-6,-2,z);
+  return Point(p,c,Skin(Skull,Jaw,weight),h>.21?Interior:Coat,Fur{{sgn(x)*.44f,-.67f,-1},(.25f+.51f*smooth(5,-2,z))*(1-mouth),.27f,1.1f,.17f},.68f+.19f*smooth(-2,6,z));
+ },-1,true);
+ // The cheek membrane spans the ramus and the maxilla.
+ for(int side:{-1,1}){
+  float s=side;
+  patch(40,18,[&](float u,float v){
+   float z=mix(-4.67f,2.96f,u);
+   float r=mix(jawWidth(z)*.91f,3.6f-1.27f*u,v)+.27f*sinf(v*PI);
+   V p(s*r,mix(occlusal(z)-.65f,occlusal(z)+1.29f,v),z-1.41f*sinf(PI*v)*u);
+   float lip=smooth(.65f,.96f,u);
+   return Point(p,mix(V(180,172,151),V(52,29,24),lip),Skin(Jaw,Skull,v),Coat,Fur{{s*.15f,-.5f,-1},.5f*(1-lip)},.75f);
+  },-side);
+ }
+ // Replace the open gap between the posterior arcades with a deep buccal cavity.
+ patch(48,20,[&](float u,float v){
+  float x=2*u-1,z=-3.4f+5.81f*powf(abs(x),4);
+  V p(x*2.78f,-5.41f+2.52f*v,z-.48f*sinf(v*PI));
+  return Point(p,V(51,20,20),Skin(Jaw,Skull,v),Interior);
+ });
+}
+void dentition(){
+ label="Dentition";
+ for(int lo:{0,1}){
+  float e=lo?1.f:-1.f;
+  int j=lo?Jaw:Skull;
+  for(int side:{-1,1}){
+   float s=side;
+   auto tooth=[&](float x,float z,float h,float r,float curveZ){
+    V start(x*s,occlusal(z)-e*.30f,z);
+    tube(12,8,[&](float t){
+      V p=start+V(s*(.055f*t+.035f*sinf(PI*t)),e*h*t,-curveZ*t*t);
+      float radius=r*powf(1.f-t+.0003f,h>1?.74f:.43f);
+      return make_pair(Point(p,mix(V(187,153,118),V(247,240,221),smooth(.04f,.49f,t)),j,Teeth),radius);
+    },{1,0,0});
+   };
+   for(int i=0;i<3;i++)tooth(.13f+.253f*i,7.39f-.07f*sq(i)-.23f*lo,.64f+.028f*i,.158f,.055f);
+   tooth(lo?.958f:1.338f,lo?6.39f:6.21f,lo?1.14f:1.78f,lo?.255f:.28f,.29f);
+   for(int i=0;i<7;i++){
+     float z=5.21f-.85f*i;
+     tooth((lo?1.17f:1.54f)+.133f*i,z,.575f+.234f*bell((i-4)/1.23f),.198f+.098f*bell((i-4)/1.76f),.088f);
+   }
+  }
+ }
+ label="Tongue";
+ patch(42,52,[&](float u,float v){
+  float a=tau*u,z=mix(-4.f,6.75f,v);
+  float w=k(v,{{0,.37f},{.13f,1.78f},{.45f,1.44f},{.77f,1.07f},{.93f,.863f},{.99f,.41f},{1,.01f}});
+  float x=spow(sinf(a),.91f)*w;
+  float f=cosf(a);
+  V p(x,occlusal(z)+.10f+.065f*bell((z-1)/2)+.42f*f-.121f*bell(x/.093f)*max(0.f,f),z);
+  auto skin=blend(Skin(TongueBase,TongueMid,smooth(.12f,.61f,v)),Skin(TongueTip),smooth(.57f,.9f,v));
+  V c=mix(V(100,33,33),V(207,97,101),smooth(-2,6,z));
+  c*=1-.40f*bell(x/.093f)+.061f*noise(p*8);
+  return Point(p,c,skin,Tongue);
+ },-1,true);
+}
+void vibrissae(){
+ label="Vibrissae";
+ Random rng{74001};
+ for(int side:{1,-1}){
+  float s=side;
+  for(int i=0;i<16;i++){
+   float f=rng(),r=rng(),z=4.16f+f*2.5f;
+   V p((2.13f-.405f*f*f)*s,-2.734f-r*.92f,z);
+   float l=3.3f+rng()*3.88f;
+   V mid=p+V(s*l*.51f,1.16f-1.01f*r,-l*(.44f-.53f*f));
+   V end=p+V(s*l,(1.51f-3.49f*r)+rng.pm()*.57f,-l*(1.01f-.89f*f));
+   V c=i%6==4?V(176,163,142):V(51,41,32);
+   tube(5,11,[&](float u){return make_pair(bez(p,mid,end,u),.018f*(1-u*.94f));},Whisker,Skin(Skull,s>0?LipL:LipR,.74f),c);
+  }
+  for(int i=0;i<4;i++){
+   float r=rng();
+   V p(3.34f*s,1.f+r*.62f,-1.f);
+   tube(4,9,[&](float u){return make_pair(p+V(s*(1.7f+2*r)*u,2.46f*u-.53f*u*u,2.7f*u-2*u*u),.011f*(1-.96f*u));},Whisker,Skull,V(67,43,27));
+  }
+ }
+}
+void buildHead(){skull();eyes();rhinarium();pinnae();jaw();dentition();vibrissae();}
+Pose testHead(float yaw,float pitch,float roll,float opening=0,float blink=0){
+ Pose pose;
+ Xf head{rz(roll)*ry(yaw)*rx(pitch),{}};
+ for(auto &x:pose)x=head;
+ auto jawOpen=about(hinge,rx(opening));
+ pose[Jaw]=head*jawOpen;
+ for(int i=TongueBase;i<=TongueTip;i++)pose[i]=pose[Jaw];
+ for(int side:{-1,1}){
+  float s=side;
+  pose[s>0?LipL:LipR]=head*Xf{{},V(.26f*s,.87f,-.23f)*smooth(4,57,opening)};
+  for(int up:{1,-1}){
+   int j=up>0?(s>0?LidUL:LidUR):(s>0?LidLL:LidLR);
+   Mat basis=eyeFlat*ry(s*32.684f);
+   pose[j]=head*about(eyeCenter(s),basis*rx(blink*up*27.f)*basis.transpose());
+  }
+ }
+ return pose;
+}

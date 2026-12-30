@@ -1,0 +1,156 @@
+#pragma once
+// Lip surface adjustments in skull-local cm. Apply at the end of jaw()
+// before tooth, tongue, whisker and fur construction. Chart sizes, point
+// order and the two rigid dental attachments remain unchanged.
+namespace mouthfit {
+void upper(Point &point,float u){
+ V &p=point.p;
+ float x=fabsf(p.x),y=p.y,z=p.z,s=sgn(p.x);
+ if(z< -3.41f||u<.355f)return;
+ // Keep the lip close to the gum along the canine. Round the upper
+ // margin of the pad continuously into the corner of the mouth.
+ float margin=smooth(.535f,.676f,u)*smooth(.826f,.71f,u);
+ float tuft=bell((z-6.635f)/.707f)*smooth(.75f,1.5f,x);
+ float roll=bell((z-4.57f)/1.144f);
+ p.y+=margin*(.082f*roll-.051f*tuft)*smooth(7.38f,6.89f,z);
+ float front=smooth(4.69f,6.45f,z);
+ float seal=smooth(4.29f,5.62f,z)*smooth(7.52f,6.82f,z)*bell((u-.718f)/.098f);
+ p.x-=s*.082f*seal*smooth(.94f,1.59f,x);
+ float rim=smooth(.607f-.021f*front,.678f-.016f*front,u)*smooth(.793f,.713f,u)
+          *smooth(-.52f,1.58f,z)*smooth(7.71f,7.13f,z);
+ if(rim>0){
+  float wet=smooth(.69f,.76f,u);
+  V tint=mix(V(67,54,49),V(115,64,55),wet)*(1.f+.127f*noise(p*4.6f));
+  point.c=mix(point.c,tint,.68f*rim);
+  point.fur.length*=1.f-.68f*rim;
+  if(rim>.691f)point.part=Rim;
+ }
+ // Round the return of the cheek behind the last upper tooth.
+ float fan=bell((z-.11f)/1.75f)*bell((u-.654f)/.145f);
+ p.x+=s*.128f*fan*smooth(1.82f,2.7f,x);
+ float vault=smooth(-3.33f,-.63f,z)*smooth(2.41f,.68f,z)*smooth(.51f,.72f,u);
+ p.y+=.303f*vault*smooth(3.41f,2.16f,x);
+ // Close the pocket at the outside of the last molar at rest.
+ float closure=bell((z-.61f)/1.15f)*bell((u-.714f)/.078f)*smooth(1.94f,2.63f,x);
+ p.y-=.141f*closure;
+ float line=smooth(-2.76f,-1.02f,z)*smooth(2.04f,.78f,z)
+            *smooth(.664f,.751f,u)*smooth(3.51f,2.67f,x);
+ point.c=mix(point.c,V(96,50,45)*(1.f+.159f*noise(p*4.46f)),line);
+ point.ao=mix(point.ao,.845f,line);
+ point.fur.length*=1.f-line;
+ if(line>.57f)point.part=Interior;
+ // The edge moves with the pull at the mouth corner. Leave the dental
+ // shelf and the bridge between the nose and the eyes anchored.
+ float rear=smooth(-3.41f,.69f,z)*smooth(4.985f,2.66f,z);
+ float support=smooth(.366f,.645f,u)*smooth(.826f,.723f,u);
+ float grip=rear*support*smooth(-.38f,-4.27f,y)*smooth(1.39f,2.14f,x);
+ point.skin=blend(point.skin,Skin(s>0?LipL:LipR),(.418f+.108f*smooth(.563f,.667f,u))*grip);
+}
+void lower(Point &point,float u,int j,int n){
+ V &p=point.p;
+ float turn=abs(2*u-1.f),z=p.z;
+ if(z<-.91f)return;
+ // Roll the lower lip up over the fronts of the canine sockets.
+ float shelter=smooth(5.24f,6.34f,z)*smooth(7.373f,7.161f,z);
+ float roll=smooth(.217f,.418f,turn)*smooth(.681f,.482f,turn);
+ p.y+=.217f*shelter*roll;
+ p.y+=.078f*bell((z-7.157f)/.23f)*bell((turn-.38f)/.126f);
+ // Allow for the tip of the upper fang where the jaw closes over the bite.
+ float sheath=bell((z-5.45f)/.82f)*bell((fabsf(p.x)-1.336f)/.579f);
+ p.y-=.121f*sheath*smooth(-4.64f,-5.34f,p.y);
+ // Ease the angular ends of the jaw and turn the chin under the top pad.
+ float pad=smooth(6.91f,7.43f,z)*smooth(.31f,.85f,turn);
+ p.y-=.036f*pad+.116f*bell((z-7.36f)/.342f)*smooth(.542f,.869f,turn);
+ p.x*=1.f-.022f*pad;
+ // Narrow the body of the jaw where the lower cheek teeth meet the lip.
+ float hollow=smooth(.11f,1.76f,z)*smooth(5.25f,4.01f,z);
+ p.x*=1.f-.062f*hollow*smooth(.25f,.475f,turn);
+ float clasp=smooth(-.76f,.1f,z)*smooth(1.83f,.73f,z);
+ p.x*=1.f-.023f*clasp*smooth(.23f,.498f,turn);
+ p.y+=.108f*clasp*bell((turn-.39f)/.12f);
+ float span=smooth(-.04f,1.55f,z)*smooth(7.366f,7.057f,z);
+ float wave=noise(p*4.63f);
+ float tight=smooth(5.48f,6.92f,z);
+ float band=span*smooth(.365f,.47f,turn)
+            *smooth(.713f+.008f*tight,.544f+.013f*tight,turn+.016f*wave);
+ float crease=bell((turn-.505f)/.079f);
+ V dark=mix(V(96,78,73),V(72,52,47),crease);
+ dark*=1.f+.129f*wave+.083f*noise(p*12.f);
+ point.c=mix(point.c,dark,band);
+ point.fur.length*=1.f-.838f*band;
+ point.ao*=1.f-.076f*band;
+ if(band>.612f)point.part=Rim;
+ // Where the lip ends, the external cheek wraps around the back of the jaw.
+ float wrap=smooth(2.19f,2.84f,abs(p.x))*smooth(1.41f,.14f,z)*smooth(.281f,.483f,turn);
+ point.c=mix(point.c,V(158,147,138)*(1.f+.147f*wave),wrap);
+ point.fur.length=mix(point.fur.length,max(.285f,point.fur.length),wrap);
+ if(wrap>.53f)point.part=Coat;
+ // Stagger the last full contour by half a sample to balance the two
+ // diagonals of the closing strip. Join the inner lip and underside along
+ // a shared front edge without a visible opening below the incisors.
+ if(j==n-1){
+  float t=turn+sgn(u-.5f)*.0155f*bell((turn-.5f)/.174f);
+  float side=smooth(.489f,.408f,turn);
+  p.y=mix(-4.21f+.514f*cosf(PI*t),p.y,side);
+ }
+ if(j==n){
+  float arc=1.f-abs(2.f*turn-1.f);
+  p=V(sgn(u-.5f)*.22f*arc,-4.21f,7.43f);
+  point.c=V(135,123,110)*(1.f+.061f*noise(p*9.45f));
+  point.fur.length=.073f;
+  point.part=Coat;
+ }
+}
+void cheek(Point &point,float u,float v){
+ V &p=point.p;
+ float bend=sinf(PI*v),s=sgn(p.x);
+ // Set the commissure behind the molars and roll the cheek into the ruff.
+ float gain=smooth(.113f,.694f,v);
+ float edge=smooth(.263f,.688f,u)*(1.f-.961f*smooth(.69f,.971f,u));
+ float tuck=smooth(.734f,.97f,v);
+ float returnFold=smooth(.636f,.854f,u)*smooth(.59f,.174f,v)*smooth(.03f,.196f,v);
+ p.x+=s*((.892f-.579f*tuck)*edge*gain-.214f*returnFold);
+ p.z-=gain*(1.02f+.139f*p.z);
+ p.z-=.279f*edge*smooth(.026f,.221f,v)*smooth(.69f,.31f,v);
+ p.y+=.181f*bend*edge;
+ float seam=smooth(.64f,.725f,u)*smooth(.808f,.722f,u)*smooth(.46f,.17f,v);
+ point.c=mix(point.c,V(88,68,60)*(1.f+.106f*noise(p*7.71f)),seam);
+ point.fur.length*=1.f-.682f*seam;
+ float fold=smooth(.717f,.773f,u)*smooth(.26f,.093f,v);
+ p.x-=s*.079f*fold;
+ point.c=mix(point.c,V(167,155,141)*(1.f+.11f*noise(p*3.15f)),fold);
+ point.fur.length=mix(point.fur.length,.37f,fold);
+ point.ao=mix(point.ao,.927f,fold);
+ float pull=.565f*smooth(-2.4f,2.2f,p.z)*smooth(.21f,.679f,u);
+ float grip=bell((u-.643f)/.195f)*smooth(.047f,.49f,v);
+ float seat=mix(pull,.473f-.069f*tuck,grip);
+ point.skin=blend(Skin(Jaw),Skin(Skull,s>0?LipL:LipR,seat),v);
+}
+void shape(){
+ for(const auto &ch:charts){
+  bool mask=ch.name=="Mask",jaw=ch.name=="Mandible",fold=ch.name=="Cheeks";
+  if(!mask&&!jaw&&!fold)continue;
+  int sign=sgn(pts[ch.start+ch.u/2+(ch.u+1)*(ch.v/2)].p.x);
+  for(int j=0;j<=ch.v;j++)for(int i=0;i<=ch.u;i++){
+   Point &p=pts[ch.start+i+(ch.u+1)*j];
+   float u=float(i)/ch.u,v=float(j)/ch.v;
+   if(mask)upper(p,u);
+   else if(jaw)lower(p,u,j,ch.v);
+   else cheek(p,u,v);
+  }
+  oral::normals(ch,jaw?-1:mask?-sign:sign);
+  if(jaw)for(int j=0;j<=ch.v;j++){
+   int first=ch.start+(ch.u+1)*j,last=first+ch.u;
+   pts[first].n=pts[last].n=norm(pts[first].n+pts[last].n);
+  }
+  if(jaw){
+   int row=ch.start+(ch.u+1)*ch.v;
+   for(int i=0;i<=ch.u/4;i++)for(int side:{-1,1}){
+    auto &a=pts[row+ch.u/2+side*i],&b=pts[row+(side<0?i:ch.u-i)];
+    b.p=a.p;
+    a.n=b.n=norm(V(1.95f*a.p.x,0,1));
+   }
+  }
+ }
+}
+}

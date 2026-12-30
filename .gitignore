@@ -1,0 +1,24 @@
+# Generated meshes, executables, WebGPU pages and stills
+/build/
+*.raw
+*.glb
+*.dylib
+*.so
+*.o
+*.exe
+*.zip
+
+# Local settings and tools
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+.idea/
+.vscode/
+
+# Camera recordings
+*.mp4
+*.mov
+*.m4v
