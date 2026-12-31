@@ -354,7 +354,8 @@ class FoxStage{
  parameters(o,quick,iteration){
    const w=this.w,h=this.h
    const f=this.uniform
-   const body=this.j>=58
+   // Portraits and full foxes can both have 61 joints (versions 02–08).
+   const body=model.type==='body'
    const lens=null
    const px=lens?lens.px:Math.min(w,h)/o.span*o.zoom
    const s=Math.sin(o.yaw),c=Math.cos(o.yaw),y=Math.sin(o.pitch),b=Math.cos(o.pitch)
@@ -484,7 +485,7 @@ class FoxStage{
    const radius=!quick&&o.style!==2?pupil*Math.sqrt(area):0
    put(30,[Math.cos(theta)*radius,Math.sin(theta)*radius,plane,lens?.D||o.distance||454])
    // Use material-specific irradiance only on releases with matching paint.
-   const legacy=model.type==='body'&&model.number<18
+   const legacy=body&&model.number<18
    put(31,[+(o.woodland&&lens?.D>0&&!o.clear||false),+(o.movingExposure||false),tap,legacy?0:1])
    return f
  }
@@ -535,7 +536,7 @@ class FoxStage{
      this.volumeKey=volumeKey
    }
    const floorKey=changes+' '+this.nLocks+' '+quick
-   if(this.j>=58&&o.bg<2&&!o.clear&&!this.uniform[124]&&this.floorKey!==floorKey){
+   if(model.type==='body'&&o.bg<2&&!o.clear&&!this.uniform[124]&&this.floorKey!==floorKey){
      const under=encoder.beginRenderPass({label:'Ground proximity',colorAttachments:[],depthStencilAttachment:depth(this.underside)})
      mesh(under,this.below,this.bindBelow,0)
      under.end()
